@@ -33,15 +33,36 @@ def _validate_public_https_url(value):
 
 
 def _download_source(url, destination):
-    _validate_public_https_url(url)
-    total = 0
-    with requests.get(url, stream=True, timeout=(15, 120), allow_redirects=False) as response:
-        if 300 <= response.status_code < 400:
-            raise ValueError("This source redirects. Provide the final direct HTTPS video URL.")
+    # Follow a small number of HTTPS redirects manually. Validate every hop
+    # to prevent redirects from reaching localhost or private cloud metadata.
+    current_url = url
+    response = None
+    for _ in range(6):
+        _validate_public_https_url(current_url)
+        response = requests.get(
+            current_url, stream=True, timeout=(15, 120),
+            allow_redirects=False
+        )
+        if response.status_code in (301, 302, 303, 307, 308):
+            location = response.headers.get("Location")
+            response.close()
+            if not location:
+                raise ValueError("The video source returned an invalid redirect.")
+            from urllib.parse import urljoin
+            current_url = urljoin(current_url, location)
+            continue
+        break
+    else:
+        raise ValueError("The video source redirected too many times.")
+
+    if response is None:
+        raise ValueError("Could not open the video source.")
+    with response:
         response.raise_for_status()
         content_type = response.headers.get("Content-Type", "").lower()
         if not (content_type.startswith("video/") or "octet-stream" in content_type):
             raise ValueError("The URL did not return a video file. Use a direct MP4/MOV/M4V source URL.")
+        total = 0
         with open(destination, "wb") as output:
             for chunk in response.iter_content(chunk_size=1024 * 1024):
                 if not chunk:
