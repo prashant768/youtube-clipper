@@ -15,8 +15,7 @@ youtubeForm.addEventListener("submit", async (event) => {
   details.classList.add("hidden");
   try {
     const response = await fetch("/api/youtube/analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url })
     });
     const data = await response.json();
@@ -36,6 +35,99 @@ youtubeForm.addEventListener("submit", async (event) => {
     youtubeButton.textContent = "Analyze video";
   }
 });
+
+const aiForm = document.getElementById("ai-form");
+const aiButton = document.getElementById("ai-button");
+const progressWrap = document.getElementById("ai-progress");
+const stageLabel = document.getElementById("ai-stage");
+const percentLabel = document.getElementById("ai-percent");
+const progressBar = document.getElementById("ai-progress-bar");
+const aiMessage = document.getElementById("ai-message");
+let activePoll = null;
+
+aiForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (activePoll) clearTimeout(activePoll);
+  const sourceUrl = document.getElementById("source-url").value.trim();
+  aiButton.disabled = true;
+  aiButton.textContent = "Starting AI analysis…";
+  progressWrap.classList.remove("hidden");
+  document.getElementById("ai-results").classList.add("hidden");
+  aiMessage.textContent = "Submitting the authorized video source…";
+  try {
+    const response = await fetch("/api/ai-clips", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source_url: sourceUrl })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not start AI analysis.");
+    pollJob(data.status_url);
+  } catch (error) {
+    aiMessage.textContent = error.message;
+    aiButton.disabled = false;
+    aiButton.textContent = "Find highlights & create captioned clips";
+  }
+});
+
+async function pollJob(statusUrl) {
+  try {
+    const response = await fetch(statusUrl);
+    const job = await response.json();
+    if (!response.ok) throw new Error(job.error || "Could not read job status.");
+    stageLabel.textContent = (job.stage || "working").replaceAll("_", " ");
+    percentLabel.textContent = (job.progress || 0) + "%";
+    progressBar.style.width = (job.progress || 0) + "%";
+    aiMessage.textContent = job.message || "Processing…";
+    if (job.status === "completed") {
+      renderAiResults(job);
+      aiButton.disabled = false;
+      aiButton.textContent = "Find highlights & create captioned clips";
+      return;
+    }
+    if (job.status === "failed") {
+      aiButton.disabled = false;
+      aiButton.textContent = "Try again";
+      return;
+    }
+    activePoll = setTimeout(() => pollJob(statusUrl), 3000);
+  } catch (error) {
+    aiMessage.textContent = error.message;
+    aiButton.disabled = false;
+    aiButton.textContent = "Try again";
+  }
+}
+
+function renderAiResults(job) {
+  const results = document.getElementById("ai-results");
+  const list = document.getElementById("ai-clip-list");
+  list.replaceChildren();
+  document.getElementById("ai-results-title").textContent = `Created ${job.clips.length} captioned highlights`;
+  job.clips.forEach((clip, index) => {
+    const card = document.createElement("article");
+    card.className = "clip-card";
+    const heading = document.createElement("strong");
+    heading.textContent = `${index + 1}. ${clip.title}`;
+    const timing = document.createElement("span");
+    timing.textContent = `${formatTime(clip.start)} – ${formatTime(clip.end)} · ${Math.round(clip.end - clip.start)} sec`;
+    const reason = document.createElement("p");
+    reason.textContent = clip.reason || "AI-selected highlight";
+    const download = document.createElement("a");
+    download.href = clip.download_url;
+    download.className = "button";
+    download.textContent = "Download MP4";
+    card.append(heading, timing, reason, download);
+    list.append(card);
+  });
+  document.getElementById("ai-zip-link").href = job.zip_url;
+  results.classList.remove("hidden");
+  results.scrollIntoView({ behavior: "smooth" });
+}
+
+function formatTime(seconds) {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
 
 const fileInput = document.getElementById("video-file");
 fileInput.addEventListener("change", () => {
