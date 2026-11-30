@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.env
+client_secret.json
+token.json
+tokens/
+uploads/
+output/
+.venv/
+venv/
