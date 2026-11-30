@@ -223,7 +223,7 @@ def _write_clip_srt(segments, clip, destination):
     with open(destination, "w", encoding="utf-8") as subtitle_file:
         for index, (start, end, text_value) in enumerate(entries, start=1):
             subtitle_file.write(
-                f"{index}\\n{_srt_timestamp(start)} --> {_srt_timestamp(end)}\\n{text_value}\\n\\n"
+                f"{index}\n{_srt_timestamp(start)} --> {_srt_timestamp(end)}\n{text_value}\n\n"
             )
     return bool(entries)
 
