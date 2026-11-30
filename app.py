@@ -62,8 +62,10 @@ def _run_ai_job(job_id, source_url):
         _set_job(job_id, stage=stage, progress=percent, message=message)
     try:
         clips = process_video_url(source_url, job_dir, progress)
+        for clip in clips:
+            clip["download_url"] = f"/ai-clip/{job_id}/{clip['filename']}"
         _set_job(job_id, status="completed", stage="completed", progress=100,
-                 message=f"Created {len(clips)} clips.", clips=clips,
+                 message=f"Created {len(clips)} captioned clips.", clips=clips,
                  zip_url=f"/ai-download/{job_id}")
     except Exception as exc:
         app.logger.exception("AI clipping job failed: %s", job_id)
@@ -146,6 +148,19 @@ def ai_job_status(job_id):
     if not job:
         return jsonify(error="Job not found. Jobs are temporary and may be lost after a server restart."), 404
     return jsonify(job)
+
+
+@app.get("/ai-clip/<job_id>/<filename>")
+def download_ai_clip(job_id, filename):
+    if not re.fullmatch(r"[a-f0-9]{32}", job_id):
+        return "Clip not found.", 404
+    if not re.fullmatch(r"clip-\\d{2}\\.mp4", filename):
+        return "Clip not found.", 404
+    path = OUTPUT_DIR / job_id / filename
+    if not path.is_file():
+        return "Clip not found.", 404
+    return send_file(path, mimetype="video/mp4", as_attachment=True,
+                     download_name=filename)
 
 
 @app.get("/ai-download/<job_id>")
