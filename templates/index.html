@@ -35,16 +35,24 @@
 
     <section class="panel">
       <div class="section-heading">
-        <div><p class="eyebrow">02 / CLIP GENERATION</p><h2>AI highlights & captions</h2></div>
-        <span class="tag">IN DEVELOPMENT</span>
+        <div><p class="eyebrow">02 / AI CLIP ENGINE</p><h2>Create captioned Shorts</h2></div>
+        <span class="tag">AUTHORIZED SOURCE</span>
       </div>
-      <p class="hint">The link above can provide a preview and public metadata. YouTube's public API does not provide the original MP4 stream for clipping, and caption-track downloads require permission for that video. This version will not invent highlight timestamps or show fake download links.</p>
-      <div class="capability-list">
-        <p><span class="capability-dot ready"></span> YouTube link validation and preview</p>
-        <p><span class="capability-dot ready"></span> Public title, channel and thumbnail</p>
-        <p><span class="capability-dot pending"></span> Authorized transcript-based highlight detection</p>
-        <p><span class="capability-dot pending"></span> Vertical MP4 rendering with burned-in captions</p>
-        <p><span class="capability-dot pending"></span> ZIP download of generated clips</p>
+      <p class="hint intro">For actual rendering, provide a direct HTTPS MP4/MOV/M4V file URL that you own or are authorized to process. A YouTube watch link can only load its preview here; it cannot supply the original video file.</p>
+      <form id="ai-form">
+        <label for="source-url">Direct video file URL</label>
+        <input id="source-url" name="source_url" type="url" placeholder="https://storage.example.com/video.mp4" required>
+        <button id="ai-button" class="button button-wide" type="submit">Find highlights & create captioned clips</button>
+      </form>
+      <div id="ai-progress" class="progress-wrap hidden" aria-live="polite">
+        <div class="progress-head"><strong id="ai-stage">Queued</strong><span id="ai-percent">0%</span></div>
+        <div class="progress-track"><div id="ai-progress-bar"></div></div>
+        <p id="ai-message" class="message"></p>
+      </div>
+      <div id="ai-results" class="hidden">
+        <h3 id="ai-results-title">Your highlights</h3>
+        <div id="ai-clip-list" class="clip-list"></div>
+        <a id="ai-zip-link" class="button button-wide" href="#">Download all clips (ZIP)</a>
       </div>
     </section>
 
