@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: youtube-clipper
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: FLASK_SECRET_KEY
+        generateValue: true
