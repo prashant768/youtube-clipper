@@ -179,6 +179,33 @@ def _find_highlights(segments, duration, client, progress):
     return selected[:30]
 
 
+def _srt_timestamp(seconds):
+    milliseconds = max(0, int(round(float(seconds) * 1000)))
+    hours, remainder = divmod(milliseconds, 3_600_000)
+    minutes, remainder = divmod(remainder, 60_000)
+    whole_seconds, millis = divmod(remainder, 1000)
+    return f"{hours:02d}:{minutes:02d}:{whole_seconds:02d},{millis:03d}"
+
+
+def _write_clip_srt(segments, clip, destination):
+    clip_start = float(clip["start"])
+    clip_end = float(clip["end"])
+    entries = []
+    for segment in segments:
+        start = max(float(segment["start"]), clip_start)
+        end = min(float(segment["end"]), clip_end)
+        text_value = str(segment.get("text", "")).replace("-->", "→").strip()
+        if end <= start or not text_value:
+            continue
+        entries.append((start - clip_start, end - clip_start, text_value))
+    with open(destination, "w", encoding="utf-8") as subtitle_file:
+        for index, (start, end, text_value) in enumerate(entries, start=1):
+            subtitle_file.write(
+                f"{index}\\n{_srt_timestamp(start)} --> {_srt_timestamp(end)}\\n{text_value}\\n\\n"
+            )
+    return bool(entries)
+
+
 def process_video_url(url, job_dir, progress):
     api_key = os.environ.get("OPENAI_API_KEY")
     if not api_key:
@@ -200,24 +227,38 @@ def process_video_url(url, job_dir, progress):
     rendered = []
     for index, clip in enumerate(clips, start=1):
         filename = f"clip-{index:02d}.mp4"
+        subtitle_name = f"clip-{index:02d}.srt"
         output_path = work_dir / filename
+        subtitle_path = work_dir / subtitle_name
+        has_captions = _write_clip_srt(segments, clip, subtitle_path)
+        video_filter = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920"
+        if has_captions:
+            subtitle_filter_path = str(subtitle_path).replace("\\", "\\\\").replace(":", "\\:")
+            video_filter += (
+                f",subtitles='{subtitle_filter_path}':"
+                "force_style='FontName=Arial,FontSize=18,PrimaryColour=&H00FFFFFF,"
+                "OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=1,"
+                "Alignment=2,MarginV=120'"
+            )
         subprocess.run(
             ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
              "-ss", str(clip["start"]), "-i", str(source_path),
              "-t", str(clip["end"] - clip["start"]),
-             "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
+             "-vf", video_filter,
              "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
              "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
              "-movflags", "+faststart", str(output_path)],
             check=True, capture_output=True, timeout=600
         )
-        rendered.append({**clip, "filename": filename})
+        rendered.append({**clip, "filename": filename, "subtitle": subtitle_name if has_captions else None})
         progress("rendering", 65 + int(index / len(clips) * 30),
                  f"Rendered clip {index} of {len(clips)}.")
     zip_path = work_dir / "all-clips.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for item in rendered:
             archive.write(work_dir / item["filename"], arcname=item["filename"])
+            if item.get("subtitle"):
+                archive.write(work_dir / item["subtitle"], arcname=item["subtitle"])
         archive.writestr("clips.json", json.dumps(rendered, ensure_ascii=False, indent=2))
     source_path.unlink(missing_ok=True)
     progress("completed", 100, f"Ready: {len(rendered)} clips.")
