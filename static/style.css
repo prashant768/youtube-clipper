@@ -45,3 +45,15 @@ details summary { cursor: pointer; font-weight: 700; }
 .hidden { display: none !important; }
 footer { padding: 24px 8px; color: #74829c; font-size: 12px; text-align: center; }
 @media (max-width: 560px) { body { padding: 24px 13px; } .panel { padding: 19px; } .url-form { flex-direction: column; } .time-grid { grid-template-columns: 1fr; } .section-heading { align-items: flex-start; } }
+
+
+.video-details { display: grid; grid-template-columns: 150px 1fr; gap: 15px; align-items: center; margin-top: 18px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #0c1426; }
+.video-details img { width: 100%; border-radius: 8px; }
+.video-details strong { display: block; line-height: 1.45; }
+.video-details a { color: #a9bbff; font-size: 13px; }
+.capability-list { display: grid; gap: 7px; margin-top: 18px; }
+.capability-list p { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--muted); font-size: 13px; }
+.capability-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #71809a; }
+.capability-dot.ready { background: #53c99a; }
+.capability-dot.pending { background: #d6a85f; }
+@media (max-width: 420px) { .video-details { grid-template-columns: 1fr; } .video-details img { max-width: 220px; } }
