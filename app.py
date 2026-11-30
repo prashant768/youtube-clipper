@@ -1,17 +1,20 @@
-import json
 import os
 import re
 import secrets
 import subprocess
+import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
-from flask import Flask, jsonify, render_template, request, send_file, session, redirect, url_for
+from flask import Flask, jsonify, render_template, request, send_file, url_for
 from werkzeug.utils import secure_filename
 
+from ai_clipper import process_video_url
+
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "change-this-before-deploying")
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
 app.config["MAX_CONTENT_LENGTH"] = 200 * 1024 * 1024
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -22,6 +25,9 @@ OUTPUT_DIR.mkdir(exist_ok=True)
 
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".m4v"}
 VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+JOBS = {}
+JOBS_LOCK = threading.Lock()
+EXECUTOR = ThreadPoolExecutor(max_workers=1)
 
 
 def extract_youtube_id(value):
@@ -29,7 +35,6 @@ def extract_youtube_id(value):
         parsed = urlparse(value.strip())
         host = (parsed.hostname or "").lower()
         video_id = None
-
         if host in {"youtu.be", "www.youtu.be"}:
             video_id = parsed.path.strip("/").split("/")[0]
         elif host in {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"}:
@@ -39,10 +44,29 @@ def extract_youtube_id(value):
                 parts = parsed.path.strip("/").split("/")
                 if len(parts) >= 2:
                     video_id = parts[1]
-
         return video_id if video_id and VIDEO_ID_RE.fullmatch(video_id) else None
     except (ValueError, AttributeError, IndexError):
         return None
+
+
+def _set_job(job_id, **values):
+    with JOBS_LOCK:
+        if job_id in JOBS:
+            JOBS[job_id].update(values)
+
+
+def _run_ai_job(job_id, source_url):
+    job_dir = OUTPUT_DIR / job_id
+    def progress(stage, percent, message):
+        _set_job(job_id, stage=stage, progress=percent, message=message)
+    try:
+        clips = process_video_url(source_url, job_dir, progress)
+        _set_job(job_id, status="completed", stage="completed", progress=100,
+                 message=f"Created {len(clips)} clips.", clips=clips,
+                 zip_url=url_for("download_ai_zip", job_id=job_id))
+    except Exception as exc:
+        app.logger.exception("AI clipping job failed: %s", job_id)
+        _set_job(job_id, status="failed", stage="failed", message=str(exc))
 
 
 @app.get("/")
@@ -56,16 +80,45 @@ def validate_youtube():
     raw_url = data.get("url", "")
     if not isinstance(raw_url, str):
         return jsonify(error="Enter a valid YouTube URL."), 400
-
     video_id = extract_youtube_id(raw_url)
     if not video_id:
         return jsonify(error="That YouTube URL is not valid or supported."), 400
+    return jsonify(success=True, video_id=video_id,
+                   embed_url=f"https://www.youtube.com/embed/{video_id}")
 
-    return jsonify(
-        success=True,
-        video_id=video_id,
-        embed_url=f"https://www.youtube.com/embed/{video_id}"
-    )
+
+@app.post("/api/ai-clips")
+def create_ai_clips():
+    data = request.get_json(silent=True) or {}
+    source_url = data.get("source_url", "")
+    if not isinstance(source_url, str) or not source_url.startswith("https://"):
+        return jsonify(error="Enter a direct HTTPS video URL for a source you are authorized to process."), 400
+    if not os.environ.get("OPENAI_API_KEY"):
+        return jsonify(error="AI is not configured yet. Add OPENAI_API_KEY in Render Environment Variables."), 503
+    job_id = uuid.uuid4().hex
+    with JOBS_LOCK:
+        JOBS[job_id] = {"status": "queued", "stage": "queued", "progress": 0,
+                        "message": "Your video is queued for analysis."}
+    EXECUTOR.submit(_run_ai_job, job_id, source_url)
+    return jsonify(success=True, job_id=job_id, status_url=url_for("ai_job_status", job_id=job_id)), 202
+
+
+@app.get("/api/ai-clips/<job_id>")
+def ai_job_status(job_id):
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+    if not job:
+        return jsonify(error="Job not found. Jobs are temporary and may be lost after a server restart."), 404
+    return jsonify(job)
+
+
+@app.get("/ai-download/<job_id>")
+def download_ai_zip(job_id):
+    path = OUTPUT_DIR / job_id / "all-clips.zip"
+    if not path.is_file():
+        return "Clip package not found.", 404
+    return send_file(path, mimetype="application/zip", as_attachment=True,
+                     download_name="youtube-ai-highlights.zip")
 
 
 @app.post("/api/create-clip")
@@ -73,43 +126,33 @@ def create_clip():
     source = request.files.get("video")
     if not source or not source.filename:
         return jsonify(error="Choose a source video file first."), 400
-
     extension = Path(secure_filename(source.filename)).suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
         return jsonify(error="Supported formats: MP4, MOV and M4V."), 400
-
     try:
         start = float(request.form.get("start", "0"))
         end = float(request.form.get("end", "0"))
     except ValueError:
         return jsonify(error="Start and end must be valid numbers."), 400
-
     if start < 0 or end <= start or end - start > 180:
         return jsonify(error="Choose a valid range of up to 180 seconds."), 400
-
     source_path = UPLOAD_DIR / f"{uuid.uuid4().hex}{extension}"
     output_name = f"{uuid.uuid4().hex}.mp4"
     output_path = OUTPUT_DIR / output_name
-
     try:
         source.save(source_path)
         command = [
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-            "-ss", str(start), "-i", str(source_path),
-            "-t", str(end - start),
+            "-ss", str(start), "-i", str(source_path), "-t", str(end - start),
             "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
             "-movflags", "+faststart", str(output_path)
         ]
         subprocess.run(command, check=True, capture_output=True, timeout=600)
-
-        return jsonify(
-            success=True,
-            filename=output_name,
-            preview_url=url_for("preview_clip", filename=output_name),
-            download_url=url_for("download_clip", filename=output_name)
-        )
+        return jsonify(success=True, filename=output_name,
+                       preview_url=url_for("preview_clip", filename=output_name),
+                       download_url=url_for("download_clip", filename=output_name))
     except FileNotFoundError:
         app.logger.exception("FFmpeg is not installed")
         return jsonify(error="Video processor is unavailable on this server."), 500
@@ -144,7 +187,8 @@ def download_clip(filename):
     path = safe_output_path(filename)
     if not path:
         return "Clip not found.", 404
-    return send_file(path, mimetype="video/mp4", as_attachment=True, download_name="youtube-short.mp4")
+    return send_file(path, mimetype="video/mp4", as_attachment=True,
+                     download_name="youtube-short.mp4")
 
 
 @app.get("/health")
