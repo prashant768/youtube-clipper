@@ -6,10 +6,11 @@ import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, urlencode
 
 from flask import Flask, jsonify, render_template, request, send_file, url_for
 from werkzeug.utils import secure_filename
+import requests
 
 from ai_clipper import process_video_url
 
@@ -85,6 +86,41 @@ def validate_youtube():
         return jsonify(error="That YouTube URL is not valid or supported."), 400
     return jsonify(success=True, video_id=video_id,
                    embed_url=f"https://www.youtube.com/embed/{video_id}")
+
+
+@app.post("/api/youtube/analyze")
+def analyze_youtube():
+    """Return public YouTube metadata and an official embedded preview only."""
+    data = request.get_json(silent=True) or {}
+    raw_url = data.get("url", "")
+    if not isinstance(raw_url, str):
+        return jsonify(error="Enter a valid YouTube URL."), 400
+    video_id = extract_youtube_id(raw_url)
+    if not video_id:
+        return jsonify(error="That YouTube URL is not valid or supported."), 400
+
+    canonical_url = f"https://www.youtube.com/watch?v={video_id}"
+    endpoint = "https://www.youtube.com/oembed?" + urlencode({
+        "url": canonical_url, "format": "json"
+    })
+    try:
+        response = requests.get(endpoint, timeout=(5, 12))
+        response.raise_for_status()
+        metadata = response.json()
+    except (requests.RequestException, ValueError):
+        return jsonify(error="YouTube metadata is unavailable. The video may be private, removed, or not embeddable."), 422
+
+    return jsonify(
+        success=True,
+        video_id=video_id,
+        title=metadata.get("title", "YouTube video"),
+        channel=metadata.get("author_name", ""),
+        thumbnail=metadata.get("thumbnail_url", ""),
+        embed_url=f"https://www.youtube.com/embed/{video_id}",
+        watch_url=canonical_url,
+        analysis_status="metadata_only",
+        message="Preview and public metadata loaded. Automatic highlight extraction and captioned MP4 export are not available from a YouTube link alone."
+    )
 
 
 @app.post("/api/ai-clips")
