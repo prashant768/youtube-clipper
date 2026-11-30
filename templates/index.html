@@ -38,10 +38,11 @@
         <div><p class="eyebrow">02 / AI CLIP ENGINE</p><h2>Create captioned Shorts</h2></div>
         <span class="tag">AUTHORIZED SOURCE</span>
       </div>
-      <p class="hint intro">For actual rendering, provide a direct HTTPS MP4/MOV/M4V file URL that you own or are authorized to process. A YouTube watch link can only load its preview here; it cannot supply the original video file.</p>
+      <p class="hint intro">Paste a public Google Drive file link (Anyone with the link – Viewer) or a direct HTTPS MP4/MOV/M4V URL. Use the original video you own or are authorized to edit. A YouTube watch link is preview-only and cannot provide the MP4 source.</p>
       <form id="ai-form">
-        <label for="source-url">Direct video file URL</label>
-        <input id="source-url" name="source_url" type="url" placeholder="https://storage.example.com/video.mp4" required>
+        <label for="source-url">Google Drive share link or direct video URL</label>
+        <input id="source-url" name="source_url" type="url" placeholder="https://drive.google.com/file/d/FILE_ID/view" required>
+        <p class="hint">Google Drive folder links are not supported; share the individual video file.</p>
         <button id="ai-button" class="button button-wide" type="submit">Find highlights & create captioned clips</button>
       </form>
       <div id="ai-progress" class="progress-wrap hidden" aria-live="polite">
