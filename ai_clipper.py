@@ -17,6 +17,11 @@ AUDIO_CHUNK_SECONDS = 480
 
 def _validate_public_https_url(value):
     parsed = urlparse(value)
+    host = (parsed.hostname or "").lower()
+    if host in {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "www.youtu.be"}:
+        raise ValueError(
+            "A YouTube watch/share link is preview-only. This processor needs a direct HTTPS MP4/MOV/M4V file URL from storage you control or are authorized to access."
+        )
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("Use a direct HTTPS video URL from a source you are authorized to process.")
     host = parsed.hostname
