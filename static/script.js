@@ -111,11 +111,16 @@ function renderAiResults(job) {
     timing.textContent = `${formatTime(clip.start)} – ${formatTime(clip.end)} · ${Math.round(clip.end - clip.start)} sec`;
     const reason = document.createElement("p");
     reason.textContent = clip.reason || "AI-selected highlight";
+    const preview = document.createElement("video");
+    preview.src = clip.preview_url;
+    preview.controls = true;
+    preview.playsInline = true;
+    preview.className = "ai-clip-preview";
     const download = document.createElement("a");
     download.href = clip.download_url;
     download.className = "button";
-    download.textContent = "Download MP4";
-    card.append(heading, timing, reason, download);
+    download.textContent = "Download captioned MP4";
+    card.append(heading, timing, reason, preview, download);
     list.append(card);
   });
   document.getElementById("ai-zip-link").href = job.zip_url;
