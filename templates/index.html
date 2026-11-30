@@ -3,64 +3,79 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ClipMaker — YouTube Shorts Creator</title>
+  <title>ClipMaker — AI Highlight Generator</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   <main class="shell">
     <header class="hero">
       <div class="brand-mark">CM</div>
-      <p class="eyebrow">FREE VIDEO TOOLKIT</p>
-      <h1>Make your next <span>Short.</span></h1>
-      <p class="subhead">Preview YouTube videos, select a moment, and turn an authorized video file into a vertical MP4.</p>
+      <p class="eyebrow">AI VIDEO HIGHLIGHTS</p>
+      <h1>Find your next <span>Shorts.</span></h1>
+      <p class="subhead">Give ClipMaker an authorized direct video source. AI finds compelling moments and creates vertical clips automatically.</p>
     </header>
 
     <section class="panel">
       <div class="section-heading">
-        <div><p class="eyebrow">01 / VIDEO PREVIEW</p><h2>YouTube link</h2></div>
+        <div><p class="eyebrow">01 / OPTIONAL PREVIEW</p><h2>YouTube link</h2></div>
       </div>
       <form id="youtube-form" class="url-form">
-        <input id="youtube-url" type="url" placeholder="Paste a YouTube URL" autocomplete="url" required>
-        <button type="submit" class="button">Load video</button>
+        <input id="youtube-url" type="url" placeholder="Paste a YouTube URL to preview" autocomplete="url">
+        <button type="submit" class="button">Load preview</button>
       </form>
       <p id="youtube-message" class="message" role="status"></p>
       <div id="youtube-player-wrap" class="player-wrap hidden">
         <iframe id="youtube-player" title="YouTube video preview" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
       </div>
-      <p class="hint">A YouTube URL is used for preview and timestamp reference. The YouTube Data API does not provide a general download endpoint for arbitrary YouTube videos.</p>
+      <p class="hint">A YouTube URL can be previewed, but it cannot be used as a general-purpose original video download URL. Use the direct source URL for a video you own or have permission to process.</p>
     </section>
 
     <section class="panel">
       <div class="section-heading">
-        <div><p class="eyebrow">02 / CREATE CLIP</p><h2>Upload your source file</h2></div>
+        <div><p class="eyebrow">02 / AI AUTO CLIPS</p><h2>Generate highlights automatically</h2></div>
         <span class="tag">9:16 VERTICAL</span>
       </div>
-      <p class="hint intro">Upload a video you own or have permission to edit. Supported formats: MP4, MOV and M4V. Maximum upload: 200 MB.</p>
+      <p class="hint intro">Paste a direct HTTPS MP4/MOV/M4V URL from your authorized storage or CDN. AI analyses spoken audio, ranks highlight moments, and renders up to 30 clips of 30–50 seconds. Source limit: 2 GB.</p>
+      <form id="ai-form">
+        <label for="source-url">Authorized direct video URL</label>
+        <input id="source-url" name="source_url" type="url" placeholder="https://your-storage.example.com/your-video.mp4" required>
+        <button id="ai-button" class="button button-wide" type="submit">Find highlights and create clips</button>
+      </form>
+      <div id="ai-progress" class="progress-wrap hidden" aria-live="polite">
+        <div class="progress-head"><strong id="ai-stage">Queued</strong><span id="ai-percent">0%</span></div>
+        <div class="progress-track"><div id="ai-progress-bar"></div></div>
+        <p id="ai-message" class="message"></p>
+      </div>
+      <div id="ai-results" class="hidden">
+        <h3 id="ai-results-title">Your highlights</h3>
+        <div id="ai-clip-list" class="clip-list"></div>
+        <a id="ai-zip-link" class="button button-wide" href="#">Download all clips (ZIP)</a>
+      </div>
+    </section>
+
+    <details class="panel">
+      <summary>Manual clip editor (optional)</summary>
+      <p class="hint intro">For a video file already on your device, create one timestamp-based vertical clip.</p>
       <form id="clip-form">
         <label class="file-drop" for="video-file">
           <span class="upload-icon">↑</span>
           <strong id="file-label">Choose a video file</strong>
-          <span>or drop it here</span>
-          <input id="video-file" name="video" type="file" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime" required>
+          <span>MP4, MOV or M4V · Maximum 200 MB</span>
+          <input id="video-file" name="video" type="file" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime">
         </label>
         <div class="time-grid">
-          <label>Start time (seconds)<input name="start" id="start-time" type="number" min="0" step="0.1" value="0" required></label>
-          <label>End time (seconds)<input name="end" id="end-time" type="number" min="0.1" step="0.1" value="30" required></label>
+          <label>Start time (seconds)<input name="start" id="start-time" type="number" min="0" step="0.1" value="0"></label>
+          <label>End time (seconds)<input name="end" id="end-time" type="number" min="0.1" step="0.1" value="30"></label>
         </div>
-        <button id="create-button" class="button button-wide" type="submit">Generate vertical MP4</button>
+        <button id="create-button" class="button button-wide" type="submit">Generate one vertical MP4</button>
       </form>
       <p id="clip-message" class="message" role="status"></p>
-    </section>
-
-    <section id="result-panel" class="panel hidden">
-      <p class="eyebrow">03 / YOUR RESULT</p>
-      <h2>Your vertical clip is ready</h2>
-      <video id="clip-preview" controls playsinline></video>
-      <a id="download-link" class="button button-wide" href="#">Download MP4</a>
-      <p class="hint">YouTube publishing will be added after we configure Google OAuth credentials and the YouTube Data API.</p>
-    </section>
-
-    <footer>ClipMaker · Use only videos you own or are authorized to edit.</footer>
+      <div id="result-panel" class="hidden">
+        <video id="clip-preview" controls playsinline></video>
+        <a id="download-link" class="button button-wide" href="#">Download MP4</a>
+      </div>
+    </details>
+    <footer>ClipMaker · Process only videos you own or are authorized to edit.</footer>
   </main>
   <script src="{{ url_for('static', filename='script.js') }}"></script>
 </body>
