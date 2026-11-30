@@ -57,3 +57,5 @@ footer { padding: 24px 8px; color: #74829c; font-size: 12px; text-align: center;
 .capability-dot.ready { background: #53c99a; }
 .capability-dot.pending { background: #d6a85f; }
 @media (max-width: 420px) { .video-details { grid-template-columns: 1fr; } .video-details img { max-width: 220px; } }
+
+.ai-clip-preview { display: block; width: min(100%, 260px); max-height: 460px; margin: 14px 0; border-radius: 10px; background: #05070d; }
