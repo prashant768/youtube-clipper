@@ -63,7 +63,7 @@ def _run_ai_job(job_id, source_url):
         clips = process_video_url(source_url, job_dir, progress)
         _set_job(job_id, status="completed", stage="completed", progress=100,
                  message=f"Created {len(clips)} clips.", clips=clips,
-                 zip_url=url_for("download_ai_zip", job_id=job_id))
+                 zip_url=f"/ai-download/{job_id}")
     except Exception as exc:
         app.logger.exception("AI clipping job failed: %s", job_id)
         _set_job(job_id, status="failed", stage="failed", message=str(exc))
