@@ -1,18 +1,40 @@
 import ipaddress
 import json
 import os
+import re
 import socket
 import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs, urlencode
 
 import requests
 from openai import OpenAI
 
 MAX_SOURCE_BYTES = 2 * 1024 * 1024 * 1024
 AUDIO_CHUNK_SECONDS = 480
+DRIVE_FILE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,200}$")
+
+
+def _google_drive_download_url(value):
+    """Convert a public Google Drive file share URL to the Drive API media endpoint."""
+    parsed = urlparse(value)
+    host = (parsed.hostname or "").lower()
+    if host not in {"drive.google.com", "www.drive.google.com", "docs.google.com"}:
+        return value
+    file_id = None
+    parts = parsed.path.strip("/").split("/")
+    if len(parts) >= 3 and parts[0] == "file" and parts[1] == "d":
+        file_id = parts[2]
+    if not file_id:
+        file_id = parse_qs(parsed.query).get("id", [None])[0]
+    if not file_id or not DRIVE_FILE_ID_RE.fullmatch(file_id):
+        raise ValueError("Use a Google Drive file-sharing URL, not a folder link. Set the video file to Anyone with the link – Viewer.")
+    api_key = os.environ.get("GOOGLE_DRIVE_API_KEY")
+    if not api_key:
+        raise ValueError("Google Drive links need GOOGLE_DRIVE_API_KEY configured in Render. The file must be shared as Anyone with the link – Viewer.")
+    return "https://www.googleapis.com/drive/v3/files/" + file_id + "?" + urlencode({"alt": "media", "key": api_key})
 
 
 def _validate_public_https_url(value):
@@ -40,7 +62,7 @@ def _validate_public_https_url(value):
 def _download_source(url, destination):
     # Follow a small number of HTTPS redirects manually. Validate every hop
     # to prevent redirects from reaching localhost or private cloud metadata.
-    current_url = url
+    current_url = _google_drive_download_url(url)
     response = None
     for _ in range(6):
         _validate_public_https_url(current_url)
