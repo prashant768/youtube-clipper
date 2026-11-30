@@ -154,7 +154,7 @@ def ai_job_status(job_id):
 def download_ai_clip(job_id, filename):
     if not re.fullmatch(r"[a-f0-9]{32}", job_id):
         return "Clip not found.", 404
-    if not re.fullmatch(r"clip-\\d{2}\\.mp4", filename):
+    if not re.fullmatch(r"clip-\d{2}\.mp4", filename):
         return "Clip not found.", 404
     path = OUTPUT_DIR / job_id / filename
     if not path.is_file():
