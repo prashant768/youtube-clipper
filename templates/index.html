@@ -12,44 +12,39 @@
       <div class="brand-mark">CM</div>
       <p class="eyebrow">AI VIDEO HIGHLIGHTS</p>
       <h1>Find your next <span>Shorts.</span></h1>
-      <p class="subhead">Give ClipMaker an authorized direct video source. AI finds compelling moments and creates vertical clips automatically.</p>
+      <p class="subhead">Paste one YouTube link to load its preview and public video details.</p>
     </header>
 
     <section class="panel">
       <div class="section-heading">
-        <div><p class="eyebrow">01 / OPTIONAL PREVIEW</p><h2>YouTube link</h2></div>
+        <div><p class="eyebrow">01 / VIDEO SOURCE</p><h2>Paste YouTube link</h2></div>
       </div>
       <form id="youtube-form" class="url-form">
-        <input id="youtube-url" type="url" placeholder="Paste a YouTube URL to preview" autocomplete="url">
-        <button type="submit" class="button">Load preview</button>
+        <input id="youtube-url" type="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="url" required>
+        <button type="submit" id="youtube-button" class="button">Analyze video</button>
       </form>
       <p id="youtube-message" class="message" role="status"></p>
+      <div id="youtube-details" class="video-details hidden">
+        <img id="youtube-thumbnail" alt="YouTube video thumbnail">
+        <div><strong id="youtube-title"></strong><p id="youtube-channel" class="hint"></p><a id="youtube-watch" target="_blank" rel="noopener">Open on YouTube</a></div>
+      </div>
       <div id="youtube-player-wrap" class="player-wrap hidden">
         <iframe id="youtube-player" title="YouTube video preview" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
       </div>
-      <p class="hint">A YouTube URL can be previewed, but it cannot be used as a general-purpose original video download URL. Use the direct source URL for a video you own or have permission to process.</p>
     </section>
 
     <section class="panel">
       <div class="section-heading">
-        <div><p class="eyebrow">02 / AI AUTO CLIPS</p><h2>Generate highlights automatically</h2></div>
-        <span class="tag">9:16 VERTICAL</span>
+        <div><p class="eyebrow">02 / CLIP GENERATION</p><h2>AI highlights & captions</h2></div>
+        <span class="tag">IN DEVELOPMENT</span>
       </div>
-      <p class="hint intro">Paste a direct HTTPS MP4/MOV/M4V URL from your authorized storage or CDN. AI analyses spoken audio, ranks highlight moments, and renders up to 30 clips of 30–50 seconds. Source limit: 2 GB.</p>
-      <form id="ai-form">
-        <label for="source-url">Authorized direct video URL</label>
-        <input id="source-url" name="source_url" type="url" placeholder="https://your-storage.example.com/your-video.mp4" required>
-        <button id="ai-button" class="button button-wide" type="submit">Find highlights and create clips</button>
-      </form>
-      <div id="ai-progress" class="progress-wrap hidden" aria-live="polite">
-        <div class="progress-head"><strong id="ai-stage">Queued</strong><span id="ai-percent">0%</span></div>
-        <div class="progress-track"><div id="ai-progress-bar"></div></div>
-        <p id="ai-message" class="message"></p>
-      </div>
-      <div id="ai-results" class="hidden">
-        <h3 id="ai-results-title">Your highlights</h3>
-        <div id="ai-clip-list" class="clip-list"></div>
-        <a id="ai-zip-link" class="button button-wide" href="#">Download all clips (ZIP)</a>
+      <p class="hint">The link above can provide a preview and public metadata. YouTube's public API does not provide the original MP4 stream for clipping, and caption-track downloads require permission for that video. This version will not invent highlight timestamps or show fake download links.</p>
+      <div class="capability-list">
+        <p><span class="capability-dot ready"></span> YouTube link validation and preview</p>
+        <p><span class="capability-dot ready"></span> Public title, channel and thumbnail</p>
+        <p><span class="capability-dot pending"></span> Authorized transcript-based highlight detection</p>
+        <p><span class="capability-dot pending"></span> Vertical MP4 rendering with burned-in captions</p>
+        <p><span class="capability-dot pending"></span> ZIP download of generated clips</p>
       </div>
     </section>
 
