@@ -53,7 +53,7 @@ aiForm.addEventListener("submit", async (event) => {
   aiButton.textContent = "Starting AI analysis…";
   progressWrap.classList.remove("hidden");
   document.getElementById("ai-results").classList.add("hidden");
-  aiMessage.textContent = "Submitting the authorized video source…";
+  aiMessage.textContent = "Connecting to the authorized video source…";
   try {
     const response = await fetch("/api/ai-clips", {
       method: "POST", headers: { "Content-Type": "application/json" },
