@@ -1,6 +1,6 @@
 # ClipMaker
 
-Flask + FFmpeg application that analyzes an authorized video source, finds spoken highlights with OpenAI, renders vertical captioned MP4 clips, and packages them into a ZIP.
+Flask + FFmpeg application that analyzes an authorized video source, finds spoken highlights with Groq, renders vertical captioned MP4 clips, and packages them into a ZIP.
 
 ## Supported video sources
 
@@ -14,7 +14,7 @@ Only process videos you own or have permission to edit.
 
 Configure these in the Render service dashboard:
 
-- `OPENAI_API_KEY`: OpenAI API key with API billing/credits enabled. A ChatGPT subscription is separate from API usage.
+- `GROQ_API_KEY`: API key from the Groq Console. Keep it secret and never commit it to GitHub.
 - `GOOGLE_DRIVE_API_KEY`: Google Cloud API key for a project where the Google Drive API is enabled. Restrict the key to the Google Drive API. Do not put the key in frontend code or commit it to GitHub.
 - `FLASK_SECRET_KEY`: generated automatically by the Render blueprint.
 
@@ -30,11 +30,17 @@ Configure these in the Render service dashboard:
 
 The app uses the Drive API media endpoint to retrieve the publicly shared original file. The configured API key stays on the server.
 
-## OpenAI setup
+## Groq setup
 
-1. Create an API key in the OpenAI developer platform.
-2. Add it to Render as `OPENAI_API_KEY`.
-3. Ensure the API project has billing/credits enabled. ChatGPT plan access does not include API credits.
+1. Create an API key in the Groq Console.
+2. Add it to Render as `GROQ_API_KEY`.
+3. The app uses Groq's OpenAI-compatible API endpoint; the `openai` Python package is only the compatible client library, not an OpenAI API subscription.
+
+## AI models
+
+- Audio transcription: `whisper-large-v3-turbo` via Groq.
+- Highlight selection: `openai/gpt-oss-120b` via Groq.
+- Groq free-tier quotas are limited and can change; check the Limits page in your Groq Console before processing long videos.
 
 ## Processing
 
