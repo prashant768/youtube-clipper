@@ -134,8 +134,8 @@ def create_ai_clips():
         return jsonify(error="Enter a direct HTTPS video URL for a source you are authorized to process."), 400
     if extract_youtube_id(source_url):
         return jsonify(error="A YouTube watch/share link cannot be rendered as an MP4 by the official API. Supply the authorized original video file URL instead."), 400
-    if not os.environ.get("OPENAI_API_KEY"):
-        return jsonify(error="AI is not configured yet. Add OPENAI_API_KEY in Render Environment Variables."), 503
+    if not os.environ.get("GROQ_API_KEY"):
+        return jsonify(error="AI is not configured yet. Add GROQ_API_KEY in Render Environment Variables."), 503
     job_id = uuid.uuid4().hex
     with JOBS_LOCK:
         JOBS[job_id] = {"status": "queued", "stage": "queued", "progress": 0,
