@@ -126,7 +126,7 @@ def _transcribe_video_audio(video_path, work_dir, client, duration, progress):
         )
         with open(chunk_path, "rb") as audio_file:
             result = client.audio.transcriptions.create(
-                model="whisper-1",
+                model="whisper-large-v3-turbo",
                 file=audio_file,
                 response_format="verbose_json",
                 timestamp_granularities=["segment"]
@@ -164,7 +164,7 @@ def _find_highlights(segments, duration, client, progress):
     for index, group in enumerate(groups):
         transcript_text = json.dumps(group, ensure_ascii=False)
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model="openai/gpt-oss-120b",
             response_format={"type": "json_object"},
             messages=[
                 {"role": "system", "content":
@@ -229,9 +229,9 @@ def _write_clip_srt(segments, clip, destination):
 
 
 def process_video_url(url, job_dir, progress):
-    api_key = os.environ.get("OPENAI_API_KEY")
+    api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
-        raise ValueError("OPENAI_API_KEY is missing. Add it in Render Environment Variables to enable AI analysis.")
+        raise ValueError("GROQ_API_KEY is missing. Add it in Render Environment Variables to enable AI analysis.")
     work_dir = Path(job_dir)
     work_dir.mkdir(parents=True, exist_ok=True)
     source_path = work_dir / "source-video"
@@ -239,7 +239,7 @@ def process_video_url(url, job_dir, progress):
     duration = _probe_duration(source_path)
     if duration < 30:
         raise ValueError("The source video must be at least 30 seconds long.")
-    client = OpenAI(api_key=api_key)
+    client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1")
     progress("transcribing", 5, "Preparing audio for AI analysis.")
     segments = _transcribe_video_audio(source_path, work_dir, client, duration, progress)
     progress("finding_highlights", 47, "Finding the strongest moments.")
